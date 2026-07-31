@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tic Tac Toe</title>
+    <style>
+        /* WarGames retro terminal aesthetic */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Courier New', Courier, monospace;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background: #000000;
+            color: #00ff00;
+        }
+        
+        .container {
+            text-align: center;
+            background: #000000;
+            padding: 40px;
+            border: 2px solid #00ff00;
+            box-shadow: 0 0 20px rgba(0, 255, 0, 0.3);
+        }
+        
+        h1 {
+            color: #00ff00;
+            margin-bottom: 30px;
+            letter-spacing: 4px;
+            text-transform: uppercase;
+            font-size: 32px;
+            text-shadow: 0 0 10px #00ff00;
+        }
+        
+        /* Status display - terminal style */
+        #status {
+            font-size: 20px;
+            font-weight: bold;
+            margin-bottom: 30px;
+            color: #00ff00;
+            min-height: 30px;
+            letter-spacing: 2px;
+            text-shadow: 0 0 5px #00ff00;
+        }
+        
+        /* 3x3 grid with ASCII-style borders */
+        .board {
+            display: grid;
+            grid-template-columns: repeat(3, 120px);
+            grid-template-rows: repeat(3, 120px);
+            gap: 0;
+            margin: 0 auto 30px;
+            width: fit-content;
+            border: 2px solid #00ff00;
+        }
+        
+        /* Each cell with terminal styling */
+        .cell {
+            width: 120px;
+            height: 120px;
+            background: #000000;
+            border: 1px solid #00ff00;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 72px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            color: #00ff00;
+            text-shadow: 0 0 10px #00ff00;
+        }
+        
+        .cell:hover {
+            background: #001a00;
+            box-shadow: inset 0 0 20px rgba(0, 255, 0, 0.2);
+        }
+        
+        /* Disable hover effect when cell is filled */
+        .cell.taken {
+            cursor: not-allowed;
+        }
+        
+        .cell.taken:hover {
+            background: #000000;
+            box-shadow: none;
+        }
+        
+        /* Both X and O are green in terminal style */
+        .cell.x,
+        .cell.o {
+            color: #00ff00;
+            text-shadow: 0 0 15px #00ff00;
+        }
+        
+        /* Reset button - terminal style */
+        #resetBtn {
+            padding: 15px 40px;
+            font-size: 18px;
+            background: #000000;
+            color: #00ff00;
+            border: 2px solid #00ff00;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-family: 'Courier New', Courier, monospace;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            text-shadow: 0 0 5px #00ff00;
+        }
+        
+        #resetBtn:hover {
+            background: #001a00;
+            box-shadow: 0 0 15px rgba(0, 255, 0, 0.5);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Tic Tac Toe</h1>
+        
+        <!-- Game status display - shows whose turn it is or who won -->
+        <div id="status">Player X's Turn</div>
+        
+        <!-- 3x3 game board - each cell is clickable -->
+        <div class="board" id="board">
+            <div class="cell" data-index="0"></div>
+            <div class="cell" data-index="1"></div>
+            <div class="cell" data-index="2"></div>
+            <div class="cell" data-index="3"></div>
+            <div class="cell" data-index="4"></div>
+            <div class="cell" data-index="5"></div>
+            <div class="cell" data-index="6"></div>
+            <div class="cell" data-index="7"></div>
+            <div class="cell" data-index="8"></div>
+        </div>
+        
+        <!-- Reset button to start a new game -->
+        <button id="resetBtn">Reset Game</button>
+    </div>
+    
+    <script>
+        // Game state variables - track the current state of the game
+        let currentPlayer = 'X';  // X always goes first
+        let gameBoard = ['', '', '', '', '', '', '', '', ''];  // Empty 3x3 board (9 cells)
+        let gameActive = true;  // Is the game still in progress?
+        
+        // Get references to HTML elements we'll need to update
+        const statusDisplay = document.getElementById('status');
+        const cells = document.querySelectorAll('.cell');
+        const resetBtn = document.getElementById('resetBtn');
+        
+        // All possible winning combinations (rows, columns, diagonals)
+        // Each array represents the indices that form a winning line
+        const winningConditions = [
+            [0, 1, 2],  // Top row
+            [3, 4, 5],  // Middle row
+            [6, 7, 8],  // Bottom row
+            [0, 3, 6],  // Left column
+            [1, 4, 7],  // Middle column
+            [2, 5, 8],  // Right column
+            [0, 4, 8],  // Diagonal top-left to bottom-right
+            [2, 4, 6]   // Diagonal top-right to bottom-left
+        ];
+        
+        // Handle when a player clicks on a cell
+        function handleCellClick(event) {
+            const clickedCell = event.target;
+            const clickedCellIndex = parseInt(clickedCell.getAttribute('data-index'));
+            
+            // Don't allow clicking if cell is already taken or game is over
+            if (gameBoard[clickedCellIndex] !== '' || !gameActive) {
+                return;
+            }
+            
+            // Update the game state with the current player's move
+            gameBoard[clickedCellIndex] = currentPlayer;
+            clickedCell.textContent = currentPlayer;
+            clickedCell.classList.add('taken', currentPlayer.toLowerCase());
+            
+            // Check if this move resulted in a win or draw
+            checkResult();
+        }
+        
+        // Check if there's a winner or if the game is a draw
+        function checkResult() {
+            let roundWon = false;
+            
+            // Check each winning condition to see if current player won
+            for (let i = 0; i < winningConditions.length; i++) {
+                const condition = winningConditions[i];
+                const a = gameBoard[condition[0]];
+                const b = gameBoard[condition[1]];
+                const c = gameBoard[condition[2]];
+                
+                // Skip if any cell in this condition is empty
+                if (a === '' || b === '' || c === '') {
+                    continue;
+                }
+                
+                // Check if all three cells have the same player
+                if (a === b && b === c) {
+                    roundWon = true;
+                    break;
+                }
+            }
+            
+            // If someone won, end the game
+            if (roundWon) {
+                statusDisplay.textContent = `Player ${currentPlayer} Wins!`;
+                gameActive = false;
+                return;
+            }
+            
+            // Check if all cells are filled (draw)
+            const roundDraw = !gameBoard.includes('');
+            if (roundDraw) {
+                statusDisplay.textContent = "It's a Draw!";
+                gameActive = false;
+                return;
+            }
+            
+            // No winner yet, switch to the other player
+            currentPlayer = currentPlayer === 'X' ? 'O' : 'X';
+            statusDisplay.textContent = `Player ${currentPlayer}'s Turn`;
+        }
+        
+        // Reset the game to start over
+        function resetGame() {
+            currentPlayer = 'X';
+            gameBoard = ['', '', '', '', '', '', '', '', ''];
+            gameActive = true;
+            statusDisplay.textContent = "Player X's Turn";
+            
+            // Clear all cells
+            cells.forEach(cell => {
+                cell.textContent = '';
+                cell.classList.remove('taken', 'x', 'o');
+            });
+        }
+        
+        // Add click event listeners to all cells
+        cells.forEach(cell => cell.addEventListener('click', handleCellClick));
+        
+        // Add click event listener to reset button
+        resetBtn.addEventListener('click', resetGame);
+    </script>
+</body>
+</html>
